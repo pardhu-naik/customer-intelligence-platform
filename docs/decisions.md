@@ -83,3 +83,16 @@ This document records the key engineering, data, and ML decisions made in this p
 ### D-014: Pure `.env` parsing without mutating `os.environ`
 - **Decision:** Changed `_load_dotenv()` in `src/common/config.py` to return a local `dict[str, str]` instead of writing keys into process-wide `os.environ`.
 - **Why:** During Phase 2 testing, `tests/test_ingestion.py::test_config_loads_dotenv_without_overriding` loaded a synthetic `.env` with `DB_PORT=5555`, which leaked into `tests/test_sql_analysis.py` and caused all 10 live PostgreSQL queries to fail with `Connection refused` on port `5555`. Keeping configuration loading side-effect-free prevents cross-test and cross-component contamination.
+
+---
+
+## Phase 3: Machine Learning
+
+### D-015: Purchase-time features, chronological split, and model selection
+- **Target:** `is_late = (order_delivered_customer_date > order_estimated_delivery_date)` for delivered orders (`96,470` rows, `8.11%` late), identical to Phase 2 SQL definitions.
+- **No-leakage allowlist & blocklist:** `src/ml/features.py` restricts features to 22 attributes known at purchase time and explicitly blocks delivery timestamps, `order_approved_at`, `shipping_limit_date`, `order_status`, and all review columns (enforced by `assert_no_leakage()` and `tests/test_features.py`).
+- **Chronological 70 / 15 / 15 split:** Sorted by `(order_purchase_timestamp, order_id)`. Captures realistic temporal shift (`9.03%` train → `5.34%` val → `6.61%` test) instead of inflating metrics with a random split.
+- **Model comparison & selection:** Compared naive always-on-time, unweighted/balanced Logistic Regression, and unweighted/weighted XGBoost (`scale_pos_weight = n_neg / n_pos` on train only) strictly on **validation PR-AUC**, tuning the decision threshold on validation to maximize F1. Unweighted Logistic Regression (`logreg_unweighted`) won on validation (`PR-AUC 0.1692`, `ROC-AUC 0.7744`, `Brier 0.0488`) and was evaluated **once** on the holdout test set (`PR-AUC 0.1192`, `ROC-AUC 0.6686`, `F1 0.1504`).
+- **Why keep `estimated_delivery_days` visible via ablation:** Evaluated all 4 models on validation without `estimated_delivery_days` (`logreg_unweighted` PR-AUC dropped `0.1692` → `0.0888`) to verify honestly how much predictive signal comes from the promised delivery window vs. physical/geographic features.
+- **Determinism:** Fixed `random_state=42`, single-threaded XGBoost (`n_jobs=1`), and excluded wall-clock timestamps from `models/evaluation.json` so repeated runs produce byte-for-byte identical JSON (`SHA-256: A0E330717CB80D2020AA285970E858BA8A561886B0E634EC34E3F0167DCA170C`).
+- **Python 3.15 compatibility:** Verified binary wheels exist on PyPI for `pandas`, `numpy`, `scipy`, `scikit-learn`, and `xgboost` on Python 3.15.3 before installing; no Python downgrade was needed.

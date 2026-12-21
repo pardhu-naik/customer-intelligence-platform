@@ -21,7 +21,7 @@ ingest:
 	$(PYTHON) -m src.ingestion.load
 
 train:
-	@echo "Planned for Phase 3: $(PYTHON) -m src.ml.train"
+	$(PYTHON) -m src.ml.train
 
 api:
 	@echo "Planned for Phase 4: uvicorn src.api.main:app --reload"

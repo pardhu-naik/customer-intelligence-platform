@@ -2,7 +2,7 @@
 
 An end-to-end e-commerce data engineering, analytics, machine learning, API, and dashboard project built on the public **Olist Brazilian E-Commerce** dataset (9 CSV files).
 
-> **Project status:** Phases 0–2 (Foundation, Database & Ingestion, SQL Analysis) complete. Phases 3–6 (ML modeling, FastAPI service, Streamlit dashboard, full Docker Compose stack) are planned and not yet implemented.
+> **Project status:** Phases 0–3 (Foundation, Database & Ingestion, SQL Analysis, ML Late-Delivery Model) complete. Phases 4–6 (FastAPI service, Streamlit dashboard, full Docker Compose stack) are planned and not yet implemented.
 
 ---
 
@@ -63,7 +63,7 @@ pytest
 | `make test` | `pytest` | Available (Phase 0) |
 | `make db-up` | `docker compose up -d db` | Available (Phase 1) |
 | `make ingest` | `python -m src.ingestion.load` | Available (Phase 1) |
-| `make train` | `python -m src.ml.train` | Planned (Phase 3) |
+| `make train` | `python -m src.ml.train` | Available (Phase 3) |
 | `make api` | `uvicorn src.api.main:app --reload` | Planned (Phase 4) |
 | `make dashboard` | `streamlit run src/dashboard/app.py` | Planned (Phase 5) |
 | `make up` | `docker compose up --build` | Planned (Phase 6) |
@@ -77,7 +77,7 @@ pytest
 |---|---|
 | Ingested PostgreSQL row counts | 1,550,922 total across 9 tables (0 rejects, 189 warnings; identical across 2 runs) |
 | SQL analysis findings | 10 queries verified — 8.11% late rate (7,826 / 96,470 delivered); late orders score 2.567 vs. 4.294 stars; 3.04% repeat rate ([docs/analysis.md](docs/analysis.md)) |
-| Late-delivery model ROC-AUC / PR-AUC | not measured (Phase 3) |
+| Late-delivery model ROC-AUC / PR-AUC | `logreg_unweighted` (`v1.0.0`) — Val: `0.7744` / `0.1692`; Test (once): `0.6686` / `0.1192` vs. naive `0.5000` / `0.0661` ([docs/model_card.md](docs/model_card.md)) |
 | API latency (p50 / p95) | not measured (Phase 4) |
 
 ### Ingested PostgreSQL Row Counts (Phase 1)
