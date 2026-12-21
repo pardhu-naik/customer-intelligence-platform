@@ -15,10 +15,10 @@ test:
 	pytest
 
 db-up:
-	@echo "Planned for Phase 1: docker compose up -d db"
+	docker compose up -d db
 
 ingest:
-	@echo "Planned for Phase 1: $(PYTHON) -m src.ingestion.load"
+	$(PYTHON) -m src.ingestion.load
 
 train:
 	@echo "Planned for Phase 3: $(PYTHON) -m src.ml.train"

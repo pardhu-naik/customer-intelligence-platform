@@ -2,7 +2,7 @@
 
 An end-to-end e-commerce data engineering, analytics, machine learning, API, and dashboard project built on the public **Olist Brazilian E-Commerce** dataset (9 CSV files).
 
-> **Project status:** Phase 0 (Foundation) scaffolded. Downstream phases (database ingestion, SQL analysis, ML modeling, FastAPI service, Streamlit dashboard, Docker Compose packaging) are planned and not yet implemented.
+> **Project status:** Phase 0 (Foundation) and Phase 1 (Database & Ingestion) complete. Phases 2–6 (SQL analysis, ML modeling, FastAPI service, Streamlit dashboard, full Docker Compose stack) are planned and not yet implemented.
 
 ---
 
@@ -61,8 +61,8 @@ pytest
 | `make setup` | `python -m pip install --upgrade pip; python -m pip install -e ".[dev]"; pre-commit install` | Available (Phase 0) |
 | `make lint` | `ruff check .; ruff format --check .` | Available (Phase 0) |
 | `make test` | `pytest` | Available (Phase 0) |
-| `make db-up` | `docker compose up -d db` | Planned (Phase 1) |
-| `make ingest` | `python -m src.ingestion.load` | Planned (Phase 1) |
+| `make db-up` | `docker compose up -d db` | Available (Phase 1) |
+| `make ingest` | `python -m src.ingestion.load` | Available (Phase 1) |
 | `make train` | `python -m src.ml.train` | Planned (Phase 3) |
 | `make api` | `uvicorn src.api.main:app --reload` | Planned (Phase 4) |
 | `make dashboard` | `streamlit run src/dashboard/app.py` | Planned (Phase 5) |
@@ -75,10 +75,27 @@ pytest
 
 | Metric | Value |
 |---|---|
-| Ingested PostgreSQL row counts | not measured (Phase 1) |
+| Ingested PostgreSQL row counts | 1,550,922 total across 9 tables (0 rejects, 189 warnings; identical across 2 runs) |
 | SQL analysis findings | not measured (Phase 2) |
 | Late-delivery model ROC-AUC / PR-AUC | not measured (Phase 3) |
 | API latency (p50 / p95) | not measured (Phase 4) |
+
+### Ingested PostgreSQL Row Counts (Phase 1)
+
+| Table | Rows Loaded | Rejected | Warnings |
+|---|---:|---:|---:|
+| `product_category_translation` | 71 | 0 | 0 |
+| `customers` | 99,441 | 0 | 0 |
+| `sellers` | 3,095 | 0 | 0 |
+| `products` | 32,951 | 0 | 0 |
+| `orders` | 99,441 | 0 | 189 |
+| `order_items` | 112,650 | 0 | 0 |
+| `order_payments` | 103,886 | 0 | 0 |
+| `order_reviews` | 99,224 | 0 | 0 |
+| `geolocation` | 1,000,163 | 0 | 0 |
+| **Total** | **1,550,922** | **0** | **189** |
+
+Warnings breakdown (`data/processed/data_quality_warnings.csv`, gitignored): 166 `anomaly_date:carrier_before_purchase`, 23 `anomaly_date:delivered_before_carrier`. See [docs/decisions.md](docs/decisions.md) (`D-010`) for Option A handling.
 
 ---
 
@@ -87,7 +104,7 @@ pytest
 ```text
 Customer_Intelligence_Platform/
 ├── data/raw/                   # gitignored; 9 Olist CSV files
-├── db/                         # PostgreSQL schema (Phase 1)
+├── db/schema.sql               # PostgreSQL 16 normalized schema (Phase 1)
 ├── src/
 │   ├── common/                 # config, db, logging utilities
 │   ├── ingestion/              # CSV loader and validator
@@ -103,6 +120,7 @@ Customer_Intelligence_Platform/
 ├── .gitignore
 ├── .pre-commit-config.yaml     # ruff pre-commit hooks
 ├── Customer_Intelligence_Platform_Build.md
+├── docker-compose.yml          # PostgreSQL 16 service (Phase 1)
 ├── Makefile
 ├── pyproject.toml
 └── README.md
