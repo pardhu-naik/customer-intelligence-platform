@@ -119,3 +119,46 @@ Top 10 features from `logreg_unweighted` (full top 20 in `models/evaluation.json
 4. **Geographic & small-state caveats:** `seller_state_MA` is the top coefficient, yet Phase 2 Q4 showed MA contains a **single seller** (`389` orders), confounding seller and state risk. Similarly, small states (`RR`, `AC`, `AP`) and rare product categories have high variance. Geographic features should be audited before use in any policy that could disadvantage sellers or buyers in remote regions.
 5. **Delivered-orders survivorship:** Training uses only delivered orders (`order_status = 'delivered'`), excluding canceled, lost, or still-in-transit orders.
 6. **Non-monotonic PR curve:** On test, the highest precision satisfying `recall >= 0.50` occurred at `recall = 0.6165` (`threshold = 0.1248`) rather than right at `0.50`.
+
+---
+
+## Phase 3b Experiment: Causal History, Holidays & Cost Threshold (Negative Result — No Promotion)
+
+**Decision:** **No promotion.** `v1.0.0` (`logreg_unweighted`, 22 purchase-time features) remains the active serving model. Phase 3b artifacts stay isolated under `models/experiments/phase3b/` (gitignored).
+
+### Features & Anti-Leakage Design
+Added 13 features (`35` total) using a two-pointer causal event sweep (`src/ml/phase3b_features.py`) guaranteeing every historical feature for order `i` uses **only** orders delivered strictly **before** `i.order_purchase_timestamp` (`j.order_delivered_customer_date < i.order_purchase_timestamp`), proven by 6 unit tests in `tests/test_phase3b_features.py`:
+- Seller smoothed late rate (`m=10`), seller cumulative delivered count, seller recent deliveries (`30d`), seller exact expanding median delivery days, `est_slack_vs_seller_typical`.
+- Route (`seller_state → customer_state`) smoothed late rate (`m=20`) and cumulative delivered count.
+- Purchase week (ISO + `sin`/`cos` cyclical encoding) and Brazilian holiday proximity (`days_to_nearest_holiday`, `days_to_black_friday`, `is_holiday_window_7d`).
+- Evaluated both **`train_only`** (historical pool strictly limited to training orders) and **`causal_expanding`** (online simulation, still strictly `delivered < t_purchase`).
+
+### Validation Comparison (`14,470` rows, `5.34%` late, assumed `FP=1 : FN=5` cost ratio)
+
+| Experiment | Features | ROC-AUC | PR-AUC | Brier | Val Cost (`1:5`) |
+|---|---|---:|---:|---:|---:|
+| `naive_always_on_time` | none | 0.5000 | 0.0534 | 0.0534 | `3,865.0` |
+| **`baseline_logreg_unweighted`** *(kept)* | `phase3_base` (22) | **0.7744** | **0.1692** | 0.0488 | **`3,529.0`** |
+| `baseline_xgboost_unweighted` | `phase3_base` (22) | 0.7522 | 0.1497 | 0.0482 | `3,714.0` |
+| `p3b_train_only_logreg_unweighted` | `train_only` (35) | 0.7426 | 0.1466 | 0.0495 | `3,676.0` |
+| `p3b_train_only_logreg_weighted` | `train_only` (35) | 0.7441 | 0.1464 | 0.1598 | `3,651.0` |
+| `p3b_train_only_xgboost_unweighted` | `train_only` (35) | 0.7520 | 0.1665 | **0.0478** | `3,609.0` |
+| `p3b_train_only_xgboost_weighted` | `train_only` (35) | 0.7316 | 0.1433 | 0.0977 | `3,717.0` |
+| `p3b_expanding_logreg_unweighted` | `expanding` (35) | 0.7323 | 0.1390 | 0.0494 | `3,716.0` |
+| `p3b_expanding_xgboost_unweighted` | `expanding` (35) | 0.7439 | 0.1640 | 0.0479 | `3,596.0` |
+
+### Uncertainty of the XGBoost Gain (Validation-Only Paired Bootstrap, 1,000 Resamples)
+The XGBoost PR-AUC gain from Phase 3b features is **small and uncertain**:
+- `p3b_train_only_xgboost_unweighted − baseline_xgboost_unweighted`: point **`+0.0168`**, 95% CI **`[+0.0014, +0.0321]`** (barely above zero).
+- `p3b_train_only_xgboost_unweighted − baseline_logreg_unweighted`: point **`-0.0027`**, 95% CI **`[-0.0158, +0.0109]`** (straddles zero — no reliable gain over `v1.0.0`).
+
+### Cost-Ratio Evaluation on Holdout Test (`FP=1,264`, `FN=781`, `TP=176`; Naive `FN=957`)
+*The `1:5` (`FP=1 : FN=5`) ratio is an **assumption**, not a measured dollar cost. No new test-set evaluations were run for model selection — the table below applies pure arithmetic to the single Phase 3b test confusion matrix at threshold `0.244764`.*
+
+At the assumed **`1:5`** ratio, the model **costs more than the naive baseline (`5,169` vs. `4,785`, `+384` worse)**. Break-even occurs at `r = FP / TP = 1,264 / 176 =` **`7.18` (~7.2×)**: the model beats doing nothing **only if a missed late delivery costs more than ~7.2× a false alarm** at that threshold.
+
+| Cost Ratio (`FP : FN`) | Model Total Cost (`$/order`) | Naive Total Cost (`$/order`) | Diff (Model − Naive) | Better? |
+|---|---:|---:|---:|:---:|
+| **`1 : 2`** | `2,826` (`0.1953`) | `1,914` (`0.1323`) | `+912` | No (Naive wins) |
+| **`1 : 5`** *(assumed)* | **`5,169`** (`0.3572`) | **`4,785`** (`0.3307`) | **`+384`** | No (Naive wins) |
+| **`1 : 10`** | `9,074` (`0.6270`) | `9,570` (`0.6613`) | `-496` | Yes (Model wins) |
