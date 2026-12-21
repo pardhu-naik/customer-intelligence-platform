@@ -64,3 +64,22 @@ This document records the key engineering, data, and ML decisions made in this p
 ### D-012: Stdlib `csv` + `.env` loader (no extra Phase 1 dependencies)
 - **Decision:** Use Python's built-in `csv`, `decimal`, `datetime`, and `dataclasses` modules together with the already-installed `psycopg[binary]` v3 driver, deferring `pandas` until Phase 3.
 - **Why:** Keeps Phase 1 lightweight, avoids float-precision surprises on currency columns (`Decimal` → `NUMERIC(12, 2)`), and ensures explicit per-row error reporting for rejects and warnings.
+
+---
+
+## Phase 2: SQL Analysis
+
+### D-013: SQL analytical metric definitions and filters
+- **Primary revenue:** `SUM(order_items.price)` (merchandise GMV, excluding freight), with `freight_value` and `gross_revenue` (`SUM(price + freight_value)`) reported alongside it in Q1, Q2, and Q6 so freight-share analysis remains clean while still reporting total customer spend.
+- **Order status filters:**
+  - Exclude `canceled` and `unavailable` (`order_status NOT IN ('canceled', 'unavailable')`) for Q1 (revenue/growth), Q2 (AOV/items), Q6 (categories), Q7 (repeat purchases), Q8 (cohorts), and Q9 (payments).
+  - Filter to delivered orders (`order_status = 'delivered' AND order_delivered_customer_date IS NOT NULL`) for Q3 (monthly late rate), Q4 (worst sellers vs. state), Q5 (review score impact), and Q10 (delivery time distribution).
+- **Late-delivery definition:** `order_delivered_customer_date > order_estimated_delivery_date`, kept identical to the Phase 3 ML target so analytics and modeling measure the same outcome.
+- **Seller volume threshold (Q4):** Minimum `30` delivered `(order_id, seller_id)` pairs to prevent one-order sellers from dominating the worst-seller list. Kept as a single query returning the 10 worst sellers alongside their state's overall late rate; sensitivity at `20` and `50` orders is recorded in `docs/analysis.md`.
+- **Anti-fan-out aggregation:** `order_items` and `order_reviews` are aggregated to `order_id` before joining to `orders`, and Q4 deduplicates to `(order_id, seller_id)`, so multi-item and multi-review orders are never double-counted.
+- **Category translation handling (Q6):** `LEFT JOIN product_category_translation` with `COALESCE(english, original, 'uncategorized')` preserves products with NULL or untranslated categories.
+- **Customer identity (Q7, Q8):** Always group by `customers.customer_unique_id`, never `customer_id`, because Olist generates a new `customer_id` per order.
+
+### D-014: Pure `.env` parsing without mutating `os.environ`
+- **Decision:** Changed `_load_dotenv()` in `src/common/config.py` to return a local `dict[str, str]` instead of writing keys into process-wide `os.environ`.
+- **Why:** During Phase 2 testing, `tests/test_ingestion.py::test_config_loads_dotenv_without_overriding` loaded a synthetic `.env` with `DB_PORT=5555`, which leaked into `tests/test_sql_analysis.py` and caused all 10 live PostgreSQL queries to fail with `Connection refused` on port `5555`. Keeping configuration loading side-effect-free prevents cross-test and cross-component contamination.

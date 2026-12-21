@@ -2,7 +2,7 @@
 
 An end-to-end e-commerce data engineering, analytics, machine learning, API, and dashboard project built on the public **Olist Brazilian E-Commerce** dataset (9 CSV files).
 
-> **Project status:** Phase 0 (Foundation) and Phase 1 (Database & Ingestion) complete. Phases 2–6 (SQL analysis, ML modeling, FastAPI service, Streamlit dashboard, full Docker Compose stack) are planned and not yet implemented.
+> **Project status:** Phases 0–2 (Foundation, Database & Ingestion, SQL Analysis) complete. Phases 3–6 (ML modeling, FastAPI service, Streamlit dashboard, full Docker Compose stack) are planned and not yet implemented.
 
 ---
 
@@ -76,7 +76,7 @@ pytest
 | Metric | Value |
 |---|---|
 | Ingested PostgreSQL row counts | 1,550,922 total across 9 tables (0 rejects, 189 warnings; identical across 2 runs) |
-| SQL analysis findings | not measured (Phase 2) |
+| SQL analysis findings | 10 queries verified — 8.11% late rate (7,826 / 96,470 delivered); late orders score 2.567 vs. 4.294 stars; 3.04% repeat rate ([docs/analysis.md](docs/analysis.md)) |
 | Late-delivery model ROC-AUC / PR-AUC | not measured (Phase 3) |
 | API latency (p50 / p95) | not measured (Phase 4) |
 
@@ -111,7 +111,7 @@ Customer_Intelligence_Platform/
 │   ├── ml/                     # features, training, evaluation, prediction
 │   ├── api/                    # FastAPI service
 │   └── dashboard/              # Streamlit dashboard
-├── sql/analysis/               # numbered SQL business queries (Phase 2)
+├── sql/analysis/               # 10 verified SQL business queries (Phase 2)
 ├── models/                     # gitignored; trained model artifacts + metadata
 ├── tests/                      # pytest suite
 ├── docs/                       # decisions, analysis, model card, screenshots

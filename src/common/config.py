@@ -7,10 +7,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def _load_dotenv(env_path: Path) -> None:
-    """Populate os.environ with KEY=VALUE entries from a .env file without overriding."""
+def _load_dotenv(env_path: Path) -> dict[str, str]:
+    """Parse KEY=VALUE entries from a .env file without mutating os.environ."""
+    values: dict[str, str] = {}
     if not env_path.is_file():
-        return
+        return values
     for raw_line in env_path.read_text(encoding="utf-8").splitlines():
         line = raw_line.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -18,8 +19,9 @@ def _load_dotenv(env_path: Path) -> None:
         key, value = line.split("=", 1)
         key = key.strip()
         value = value.strip().strip('"').strip("'")
-        if key and key not in os.environ:
-            os.environ[key] = value
+        if key:
+            values[key] = value
+    return values
 
 
 @dataclass(frozen=True)
@@ -47,19 +49,23 @@ class Settings:
 
 def get_settings(env_path: Path | None = None) -> Settings:
     """Load settings from the given .env file (defaulting to repo root) and environment."""
-    _load_dotenv(env_path or (REPO_ROOT / ".env"))
+    file_values = _load_dotenv(env_path or (REPO_ROOT / ".env"))
+
+    def lookup(key: str, default: str) -> str:
+        return os.environ.get(key, file_values.get(key, default))
+
     return Settings(
-        db_host=os.environ.get("DB_HOST", "localhost"),
-        db_port=int(os.environ.get("DB_PORT", "5432")),
-        db_user=os.environ.get("DB_USER", "postgres"),
-        db_password=os.environ.get("DB_PASSWORD", "change_me"),
-        db_name=os.environ.get("DB_NAME", "customer_intelligence"),
-        data_raw_dir=Path(os.environ.get("DATA_RAW_DIR", str(REPO_ROOT / "data" / "raw"))),
+        db_host=lookup("DB_HOST", "localhost"),
+        db_port=int(lookup("DB_PORT", "5432")),
+        db_user=lookup("DB_USER", "postgres"),
+        db_password=lookup("DB_PASSWORD", "change_me"),
+        db_name=lookup("DB_NAME", "customer_intelligence"),
+        data_raw_dir=Path(lookup("DATA_RAW_DIR", str(REPO_ROOT / "data" / "raw"))),
         data_processed_dir=Path(
-            os.environ.get("DATA_PROCESSED_DIR", str(REPO_ROOT / "data" / "processed"))
+            lookup("DATA_PROCESSED_DIR", str(REPO_ROOT / "data" / "processed"))
         ),
         model_path=Path(
-            os.environ.get("MODEL_PATH", str(REPO_ROOT / "models" / "late_delivery_model.joblib"))
+            lookup("MODEL_PATH", str(REPO_ROOT / "models" / "late_delivery_model.joblib"))
         ),
-        api_url=os.environ.get("API_URL", "http://localhost:8000"),
+        api_url=lookup("API_URL", "http://localhost:8000"),
     )
