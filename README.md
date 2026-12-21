@@ -1,0 +1,109 @@
+# Customer Intelligence Platform
+
+An end-to-end e-commerce data engineering, analytics, machine learning, API, and dashboard project built on the public **Olist Brazilian E-Commerce** dataset (9 CSV files).
+
+> **Project status:** Phase 0 (Foundation) scaffolded. Downstream phases (database ingestion, SQL analysis, ML modeling, FastAPI service, Streamlit dashboard, Docker Compose packaging) are planned and not yet implemented.
+
+---
+
+## Project Brief
+
+See [Customer_Intelligence_Platform_Build.md](Customer_Intelligence_Platform_Build.md) for the full phase-by-phase specification and [docs/decisions.md](docs/decisions.md) for architecture and design rationale.
+
+---
+
+## Prerequisites
+
+- **Python 3.11+** (on `PATH`)
+- **Git** (on `PATH`)
+- **Docker Desktop** (required starting in Phase 1 for PostgreSQL and Phase 6 for full stack)
+- **GNU `make`** (optional — PowerShell equivalents are listed below)
+- **Olist dataset CSVs** placed in `data/raw/` (gitignored):
+  - `olist_customers_dataset.csv`
+  - `olist_geolocation_dataset.csv`
+  - `olist_orders_dataset.csv`
+  - `olist_order_items_dataset.csv`
+  - `olist_order_payments_dataset.csv`
+  - `olist_order_reviews_dataset.csv`
+  - `olist_products_dataset.csv`
+  - `olist_sellers_dataset.csv`
+  - `product_category_name_translation.csv`
+
+---
+
+## Setup (Phase 0)
+
+Create and activate a virtual environment, copy `.env.example` to `.env`, and install dev dependencies:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+Copy-Item .env.example .env
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+pre-commit install
+```
+
+Run lint and tests:
+
+```powershell
+ruff check .
+ruff format --check .
+pytest
+```
+
+---
+
+## Command Reference (`make` Targets & PowerShell Equivalents)
+
+| `make` target | PowerShell equivalent | Status |
+|---|---|---|
+| `make setup` | `python -m pip install --upgrade pip; python -m pip install -e ".[dev]"; pre-commit install` | Available (Phase 0) |
+| `make lint` | `ruff check .; ruff format --check .` | Available (Phase 0) |
+| `make test` | `pytest` | Available (Phase 0) |
+| `make db-up` | `docker compose up -d db` | Planned (Phase 1) |
+| `make ingest` | `python -m src.ingestion.load` | Planned (Phase 1) |
+| `make train` | `python -m src.ml.train` | Planned (Phase 3) |
+| `make api` | `uvicorn src.api.main:app --reload` | Planned (Phase 4) |
+| `make dashboard` | `streamlit run src/dashboard/app.py` | Planned (Phase 5) |
+| `make up` | `docker compose up --build` | Planned (Phase 6) |
+| `make down` | `docker compose down` | Planned (Phase 6) |
+
+---
+
+## Measured Results
+
+| Metric | Value |
+|---|---|
+| Ingested PostgreSQL row counts | not measured (Phase 1) |
+| SQL analysis findings | not measured (Phase 2) |
+| Late-delivery model ROC-AUC / PR-AUC | not measured (Phase 3) |
+| API latency (p50 / p95) | not measured (Phase 4) |
+
+---
+
+## Repository Layout
+
+```text
+Customer_Intelligence_Platform/
+├── data/raw/                   # gitignored; 9 Olist CSV files
+├── db/                         # PostgreSQL schema (Phase 1)
+├── src/
+│   ├── common/                 # config, db, logging utilities
+│   ├── ingestion/              # CSV loader and validator
+│   ├── ml/                     # features, training, evaluation, prediction
+│   ├── api/                    # FastAPI service
+│   └── dashboard/              # Streamlit dashboard
+├── sql/analysis/               # numbered SQL business queries (Phase 2)
+├── models/                     # gitignored; trained model artifacts + metadata
+├── tests/                      # pytest suite
+├── docs/                       # decisions, analysis, model card, screenshots
+├── .github/workflows/ci.yml    # GitHub Actions CI
+├── .env.example                # environment variable template
+├── .gitignore
+├── .pre-commit-config.yaml     # ruff pre-commit hooks
+├── Customer_Intelligence_Platform_Build.md
+├── Makefile
+├── pyproject.toml
+└── README.md
+```
