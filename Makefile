@@ -24,7 +24,7 @@ train:
 	$(PYTHON) -m src.ml.train
 
 api:
-	@echo "Planned for Phase 4: uvicorn src.api.main:app --reload"
+	uvicorn src.api.main:app --reload
 
 dashboard:
 	@echo "Planned for Phase 5: streamlit run src/dashboard/app.py"

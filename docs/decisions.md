@@ -96,3 +96,22 @@ This document records the key engineering, data, and ML decisions made in this p
 - **Why keep `estimated_delivery_days` visible via ablation:** Evaluated all 4 models on validation without `estimated_delivery_days` (`logreg_unweighted` PR-AUC dropped `0.1692` → `0.0888`) to verify honestly how much predictive signal comes from the promised delivery window vs. physical/geographic features.
 - **Determinism:** Fixed `random_state=42`, single-threaded XGBoost (`n_jobs=1`), and excluded wall-clock timestamps from `models/evaluation.json` so repeated runs produce byte-for-byte identical JSON (`SHA-256: A0E330717CB80D2020AA285970E858BA8A561886B0E634EC34E3F0167DCA170C`).
 - **Python 3.15 compatibility:** Verified binary wheels exist on PyPI for `pandas`, `numpy`, `scipy`, `scikit-learn`, and `xgboost` on Python 3.15.3 before installing; no Python downgrade was needed.
+
+---
+
+## Phase 4: FastAPI Service
+
+### D-016: Strict API contracts, liveness vs. readiness, and security assumptions
+- **Separate `/live` and `/health` probes:** `GET /live` always returns HTTP `200` (`{"status": "alive"}`) while the process is running. `GET /health` acts as a readiness check — HTTP `200` when the model is loaded, HTTP `503` with `{"status": "degraded", "model_loaded": false, "model_version": null}` when artifacts are missing.
+- **Strict Pydantic v2 input validation:** `PredictionRequest` uses `extra="forbid"` to block unknown/leakage fields, uppercases and validates `customer_state` / `seller_state` against the 27 Brazilian UF codes, restricts `primary_category` to `^[a-z0-9_]+$` (1–100 chars), restricts `primary_payment_type` to known categories, and checks cross-field bounds (`num_distinct_products <= num_items`, `num_sellers <= num_items`, `max_weight_g <= total_weight_g`).
+- **Server-side derived features:** `freight_ratio` and `same_state` are computed inside `PredictionRequest.to_feature_dict()` rather than accepted from clients, preventing contradictory input payloads.
+- **Startup feature-contract check:** If model artifacts exist, startup compares `metadata.json`'s `feature_columns` against `EXPECTED_API_FEATURES` and fails fast with `ValueError` on any mismatch rather than silently serving misaligned inputs.
+- **Bounded stats & safe logging:** Request latency stats (`p50`, `p95`) are stored in a thread-safe `collections.deque(maxlen=10_000)` to bound memory. Middleware logs only HTTP method, path, status code, and duration (no request bodies or sensitive data). Unhandled exceptions return HTTP `500` with a generic JSON message and no stack trace.
+- **`joblib` trust assumption:** Model artifacts are deserialized with `joblib` (pickle-based), which can execute arbitrary code if tampered with. Only trusted artifacts produced by this repository's training pipeline may be loaded.
+- **Out-of-scope production hardening:** This local portfolio API has **no authentication, no rate limiting, and no HTTPS/TLS termination**. Production deployment should place it behind an API gateway or reverse proxy providing TLS, auth, and throttling.
+
+### D-017: Phase 4 analytics endpoints, CORS allowlist, separated error stats, and React Phase 5
+- **Frontend pivot (Phase 5):** Phase 5 will be built as a **React** frontend instead of Streamlit. The FastAPI service therefore exposes JSON analytics endpoints and CORS headers directly so the browser app talks to one backend API.
+- **Allowlisted SQL analytics endpoints:** `GET /analytics` lists all 10 Phase 2 queries, and `GET /analytics/{slug}` executes only pre-registered `.sql` files from `sql/analysis/` (no arbitrary SQL, no path traversal). PostgreSQL values (`Decimal`, `date`, `datetime`) are serialized to JSON-safe scalars; unknown slugs return `404`, and database errors return `503` without leaking credentials or stack traces.
+- **Explicit CORS allowlist:** Configured via `CORS_ORIGINS` env var (defaulting to local React dev origins `http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:3000`, `http://127.0.0.1:3000`) — never `*`.
+- **Separated error counts in `/stats`:** `client_error_count` (`4xx`, including `validation_error_count` for `422` and `404` unknown slugs) is tracked separately from `server_error_count` (`5xx`, including `503` unavailable and `500` unexpected errors) so bad client payloads are never confused with backend outages.

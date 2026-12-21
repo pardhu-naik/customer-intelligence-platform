@@ -37,6 +37,12 @@ class Settings:
     data_processed_dir: Path
     model_path: Path
     api_url: str
+    cors_origins: tuple[str, ...] = (
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    )
 
     @property
     def dsn(self) -> str:
@@ -54,6 +60,12 @@ def get_settings(env_path: Path | None = None) -> Settings:
     def lookup(key: str, default: str) -> str:
         return os.environ.get(key, file_values.get(key, default))
 
+    raw_cors = lookup(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000",
+    )
+    cors_origins = tuple(origin.strip() for origin in raw_cors.split(",") if origin.strip())
+
     return Settings(
         db_host=lookup("DB_HOST", "localhost"),
         db_port=int(lookup("DB_PORT", "5432")),
@@ -68,4 +80,5 @@ def get_settings(env_path: Path | None = None) -> Settings:
             lookup("MODEL_PATH", str(REPO_ROOT / "models" / "late_delivery_model.joblib"))
         ),
         api_url=lookup("API_URL", "http://localhost:8000"),
+        cors_origins=cors_origins,
     )
