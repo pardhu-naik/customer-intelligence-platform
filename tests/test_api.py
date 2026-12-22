@@ -298,6 +298,39 @@ def test_cors_allows_configured_react_origin_and_blocks_others(tmp_path: Path) -
         assert blocked.headers.get("access-control-allow-origin") is None
 
 
+def test_model_evaluation_returns_200_when_present_and_503_when_missing(tmp_path: Path) -> None:
+    model_path, meta_path = _write_fake_model(tmp_path)
+    eval_path = tmp_path / "evaluation.json"
+    eval_payload = {
+        "model_version": "test-v1",
+        "selected_model": "logreg_unweighted",
+        "selected_threshold": 0.2,
+    }
+    eval_path.write_text(json.dumps(eval_payload), encoding="utf-8")
+
+    app_ok = create_app(
+        model_path=model_path,
+        metadata_path=meta_path,
+        evaluation_path=eval_path,
+    )
+    with TestClient(app_ok) as client:
+        resp = client.get("/model/evaluation")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["evaluation"] == eval_payload
+        assert body["metadata"]["model_version"] == "test-v1"
+
+    app_missing = create_app(
+        model_path=tmp_path / "missing.joblib",
+        metadata_path=tmp_path / "missing_meta.json",
+        evaluation_path=tmp_path / "missing_eval.json",
+    )
+    with TestClient(app_missing) as client:
+        resp = client.get("/model/evaluation")
+        assert resp.status_code == 503
+        assert resp.json() == {"detail": "Model evaluation artifacts are unavailable"}
+
+
 def test_live_analytics_endpoint_against_postgres(tmp_path: Path) -> None:
     cfg = get_settings()
     try:

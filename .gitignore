@@ -35,6 +35,10 @@ env/
 .coverage
 htmlcov/
 
+# Frontend build and dependencies
+frontend/node_modules/
+frontend/dist/
+
 # Jupyter / IDE / OS
 .ipynb_checkpoints/
 .vscode/

@@ -21,7 +21,7 @@ from src.api.analytics import (
     AnalyticsQuerySpec,
     execute_analytics_query,
 )
-from src.api.model_loader import load_model_for_api
+from src.api.model_loader import load_evaluation_artifacts, load_model_for_api
 from src.api.schemas import (
     EXPECTED_API_FEATURES,
     AnalyticsListResponse,
@@ -104,6 +104,7 @@ class RequestStats:
 def create_app(
     model_path: Path | None = None,
     metadata_path: Path | None = None,
+    evaluation_path: Path | None = None,
     *,
     settings: Settings | None = None,
     sql_dir: Path = SQL_ANALYSIS_DIR,
@@ -241,6 +242,24 @@ def create_app(
             row_count=len(rows),
             rows=rows,
         )
+
+    @application.get(
+        "/model/evaluation",
+        responses={503: {"description": "Model evaluation artifacts unavailable"}},
+    )
+    def model_evaluation() -> JSONResponse:
+        """Return saved Phase 3 evaluation.json and metadata.json artifacts."""
+        artifacts = load_evaluation_artifacts(
+            model_path=resolved_model_path,
+            metadata_path=metadata_path,
+            evaluation_path=evaluation_path,
+        )
+        if artifacts is None:
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "Model evaluation artifacts are unavailable"},
+            )
+        return JSONResponse(status_code=200, content=artifacts)
 
     @application.post("/predict", response_model=PredictionResponse)
     def predict(payload: PredictionRequest, request: Request) -> PredictionResponse:

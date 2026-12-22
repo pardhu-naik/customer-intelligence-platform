@@ -73,6 +73,9 @@ def test_training_pipeline_artifacts_and_determinism(tmp_path: Path) -> None:
     assert set(eval_a["validation_without_estimated_delivery_days"].keys()) == expected_models
     assert "precision_at_50_recall" in eval_a["test_final_selected_model"]
     assert "calibration_curve" in eval_a["test_final_selected_model"]
+    cal = eval_a["test_final_selected_model"]["calibration_curve"]
+    assert len(cal["bin_counts"]) == len(cal["mean_predicted_prob"])
+    assert sum(cal["bin_counts"]) == eval_a["test_final_selected_model"]["n_samples"]
     assert "confusion_matrix" in eval_a["test_final_selected_model"]
     assert len(eval_a["feature_importance_top_20"]) > 0
     assert (dir_a / "late_delivery_model.joblib").is_file()

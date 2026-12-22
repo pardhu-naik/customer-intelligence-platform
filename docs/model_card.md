@@ -89,25 +89,27 @@ Selected model (`logreg_unweighted`) evaluated **once** on the newest 15% split 
 - **Confusion matrix (test, threshold `0.17185`):** `TN = 10,733`, `FP = 2,781`, `FN = 653`, `TP = 304`.
 - **Accuracy paradox:** Naive always-on-time achieves **93.39%** accuracy solely because 93.39% of test orders arrived on time, yet catches **0** late orders (`F1 = 0.0`).
 - **Validation-threshold base-rate mismatch:** The decision threshold (`0.17185`) was tuned to maximize F1 on the validation split (`5.34%` positive rate) and transfers poorly to the test split (`6.61%` positive rate), shifting predicted-positive rate from `10.74%` on validation to `21.32%` on test and lowering precision (`0.1918` → `0.0985`) and F1 (`0.2561` → `0.1504`).
-- **Calibration caveat (test):** Lower predicted-probability bins track actual rates reasonably (`0.060` predicted → `0.029` actual; `0.139` → `0.100`), while higher bins overpredict (`0.340` → `0.106`; `0.441` → `0.191`; top bins `>= 0.70` are sparse and noisy). Brier score on test (`0.0673`) is slightly worse than the naive constant-zero baseline (`0.0661`), driven by the train (`9.03%`) → test (`6.61%`) base-rate shift and overconfident mid/high probabilities.
+- **Calibration caveat (test):** Lower predicted-probability bins track actual rates reasonably (`0.060` predicted → `0.029` actual, `n=6,984`; `0.139` → `0.100`, `n=5,202`), while mid bins overpredict (`0.242` → `0.077`, `n=1,475`; `0.340` → `0.106`, `n=557`; `0.441` → `0.191`, `n=173`; `0.542` → `0.311`, `n=61`). Top bins with **`n < 30` are unreliable** (`0.645` `n=13`, `0.767` `n=3`, `0.832` `n=1`, `0.956` `n=2`). Brier score on test (`0.0673`) is slightly worse than the naive constant-zero baseline (`0.0661`), driven by the train (`9.03%`) → test (`6.61%`) base-rate shift and overconfident mid/high probabilities.
 
 ---
 
-## Top Feature Signals (`|coef_|`, Standardized Inputs)
+## Top Feature Signals (`|coef_|` — Different Feature Scales)
 
-Top 10 features from `logreg_unweighted` (full top 20 in `models/evaluation.json`):
-1. `cat__seller_state_MA` (`1.1735`)
-2. `cat__seller_state_PE` (`0.9805`)
-3. `cat__customer_state_AL` (`0.8992`)
-4. `cat__customer_state_RO` (`0.8988`)
-5. `num__estimated_delivery_days` (`0.7489`)
-6. `cat__primary_payment_type_voucher` (`0.6797`)
-7. `cat__primary_category_market_place` (`0.6768`)
-8. `cat__primary_category_computers` (`0.6717`)
-9. `cat__seller_state_GO` (`0.6541`)
-10. `cat__primary_category_christmas_supplies` (`0.6536`)
+`StandardScaler` is applied **only to numeric features** (`num__*`), so numeric coefficients measure effect **per 1 standard deviation**. One-hot categorical indicators (`cat__*`) are **unscaled `0/1`**, so their coefficients measure effect **per `0→1` indicator flip**. Do not compare numeric and categorical magnitudes directly on the same scale.
 
-*(Note: `|coef_|` reflects standardized numeric features and binary one-hot indicators; rare categories can receive sizable coefficients even with modest support.)*
+Top 10 features by raw `|coef_|` from `logreg_unweighted` (full top 20 in `models/evaluation.json`):
+1. `cat__seller_state_MA` (`1.1735`, unscaled binary)
+2. `cat__seller_state_PE` (`0.9805`, unscaled binary)
+3. `cat__customer_state_AL` (`0.8992`, unscaled binary)
+4. `cat__customer_state_RO` (`0.8988`, unscaled binary)
+5. `num__estimated_delivery_days` (`0.7489`, per 1 SD)
+6. `cat__primary_payment_type_voucher` (`0.6797`, unscaled binary)
+7. `cat__primary_category_market_place` (`0.6768`, unscaled binary)
+8. `cat__primary_category_computers` (`0.6717`, unscaled binary)
+9. `cat__seller_state_GO` (`0.6541`, unscaled binary)
+10. `cat__primary_category_christmas_supplies` (`0.6536`, unscaled binary)
+
+*(Note: rare categories can receive sizable coefficients even with modest support. **State features dominate the top coefficients and act as geographic proxies** for distance, regional carrier infrastructure, local fulfillment reliability, and — in MA — a single seller.)*
 
 ---
 
@@ -157,7 +159,7 @@ The XGBoost PR-AUC gain from Phase 3b features is **small and uncertain**:
 
 At the assumed **`1:5`** ratio, the model **costs more than the naive baseline (`5,169` vs. `4,785`, `+384` worse)**. Break-even occurs at `r = FP / TP = 1,264 / 176 =` **`7.18` (~7.2×)**: the model beats doing nothing **only if a missed late delivery costs more than ~7.2× a false alarm** at that threshold.
 
-| Cost Ratio (`FP : FN`) | Model Total Cost (`$/order`) | Naive Total Cost (`$/order`) | Diff (Model − Naive) | Better? |
+| Cost Ratio (`FP : FN`) | Model Total Cost (`cost units/order`) | Naive Total Cost (`cost units/order`) | Diff (Model − Naive) | Better? |
 |---|---:|---:|---:|:---:|
 | **`1 : 2`** | `2,826` (`0.1953`) | `1,914` (`0.1323`) | `+912` | No (Naive wins) |
 | **`1 : 5`** *(assumed)* | **`5,169`** (`0.3572`) | **`4,785`** (`0.3307`) | **`+384`** | No (Naive wins) |

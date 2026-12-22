@@ -4,12 +4,29 @@ Trust assumption: model artifacts are loaded via joblib (pickle-based). Only loa
 artifacts produced by this repository's trusted training pipeline.
 """
 
+import json
 from pathlib import Path
+from typing import Any
 
 from src.common.logging import get_logger
 from src.ml.predict import ModelBundle, load_model_bundle
 
 logger = get_logger(__name__)
+
+
+def load_evaluation_artifacts(
+    model_path: Path,
+    metadata_path: Path | None = None,
+    evaluation_path: Path | None = None,
+) -> dict[str, Any] | None:
+    """Load saved evaluation.json and metadata.json, returning None if either is missing."""
+    meta_file = metadata_path or (model_path.parent / "metadata.json")
+    eval_file = evaluation_path or (model_path.parent / "evaluation.json")
+    if not meta_file.is_file() or not eval_file.is_file():
+        return None
+    evaluation = json.loads(eval_file.read_text(encoding="utf-8"))
+    metadata = json.loads(meta_file.read_text(encoding="utf-8"))
+    return {"evaluation": evaluation, "metadata": metadata}
 
 
 def validate_feature_contract(

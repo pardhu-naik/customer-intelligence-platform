@@ -86,12 +86,18 @@ def compute_calibration_points(
     y_true: np.ndarray,
     y_prob: np.ndarray,
     n_bins: int = 10,
-) -> dict[str, list[float]]:
-    """Compute reliability diagram bins for JSON serialization."""
+) -> dict[str, list[float] | list[int]]:
+    """Compute reliability diagram bins and sample counts for JSON serialization."""
     prob_true, prob_pred = calibration_curve(y_true, y_prob, n_bins=n_bins, strategy="uniform")
+    # Match sklearn's uniform binning over [0, 1] with right-closed last bin.
+    bins = np.linspace(0.0, 1.0, n_bins + 1)
+    bin_ids = np.searchsorted(bins[1:-1], y_prob)
+    counts = np.bincount(bin_ids, minlength=n_bins)
+    non_empty_counts = [int(c) for c in counts if c > 0]
     return {
         "mean_predicted_prob": [_round(v) for v in prob_pred],
         "fraction_of_positives": [_round(v) for v in prob_true],
+        "bin_counts": non_empty_counts,
     }
 
 
