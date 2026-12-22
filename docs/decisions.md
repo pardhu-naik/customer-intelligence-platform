@@ -116,8 +116,30 @@ This document records the key engineering, data, and ML decisions made in this p
 - **Explicit CORS allowlist:** Configured via `CORS_ORIGINS` env var (defaulting to local React dev origins `http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:3000`, `http://127.0.0.1:3000`) — never `*`.
 - **Separated error counts in `/stats`:** `client_error_count` (`4xx`, including `validation_error_count` for `422` and `404` unknown slugs) is tracked separately from `server_error_count` (`5xx`, including `503` unavailable and `500` unexpected errors) so bad client payloads are never confused with backend outages.
 
+---
+
+## Phase 5: React Frontend Dashboard
+
+### D-018: React + TypeScript + Vite dashboard, live evaluation endpoint, and Phase 5b split
+- **Stack:** React 19, TypeScript, Vite, Recharts, Vitest, and React Testing Library under `frontend/`. `package-lock.json` is committed for reproducible installs.
+- **Scoped Business tab (Phase 5 vs. Phase 5b):** Phase 5 delivers the KPI strip (showing both late-delivery denominators: all delivered orders vs. reviewed delivered orders) plus the 5 core visualizations (monthly revenue & gross spend, monthly late-delivery rate, review score impact, top 10 categories & freight share, delivery time `p50`/`p90` by state). Worst sellers, AOV & items trend, cohort retention heatmap, and payment method mix are deferred to **Phase 5b**.
+- **No hardcoded ML metrics:** Added `GET /model/evaluation` (`200` when present, `503` when missing) so the Model tab renders directly from the saved Phase 3 artifacts (`evaluation.json` and `metadata.json`).
+- **In-memory caching:** `useCachedQuery` caches API responses per key so switching tabs does not re-query uncached PostgreSQL endpoints; users can trigger a live reload with the Refresh button.
+
 ### D-019: Phase 3b recorded as negative result — no model promotion
 - **Decision:** Keep `v1.0.0` (`baseline_logreg_unweighted`, 22 purchase-time features) as the active serving model. Do **not** promote any Phase 3b model.
 - **Why:** Even with strictly causal, leakage-tested historical seller/route/slack and holiday features (verified via 6 proof tests in `tests/test_phase3b_features.py`), the best Phase 3b model (`p3b_train_only_xgboost_unweighted`) did not beat `v1.0.0` on validation PR-AUC (`0.1665` vs. `0.1692`; 1,000-resample bootstrap 95% CI for diff: `[-0.0158, +0.0109]`), and Logistic Regression degraded (`0.1692` → `0.1466`).
 - **XGBoost gain characterization:** The `+0.0168` PR-AUC gain over baseline XGBoost (`0.1497` → `0.1665`) is **small and uncertain** (95% CI `[+0.0014, +0.0321]`).
 - **Cost-threshold honesty:** Under the **assumed** `1:5` (`FP:FN`) cost ratio, the validation cost-optimal threshold (`0.244764`) cost **more** on holdout test than naive always-on-time (`5,169` vs. `4,785`). Break-even is `FP / TP = 1,264 / 176 ≈ 7.18×`. No further test-set evaluations were run for model selection.
+
+---
+
+## Phase 6: Packaging, CI & Release
+
+### D-020: Docker Compose topology, Nginx reverse proxy, and CI Postgres/Node matrix
+- **4-service Compose stack:** `db` (`postgres:16`), `loader` (one-shot ingestion job), `api` (`Dockerfile.api`, non-root `appuser`), and `frontend` (`Dockerfile.dashboard`, multi-stage `node:22-alpine` → `nginx:1.27-alpine`). Keeps `Dockerfile.dashboard` to match the brief's repository layout.
+- **Nginx `/api/` proxy:** Inside Compose, the React bundle is built with `VITE_API_BASE_URL=/api`, and Nginx proxies `/api/` to `http://api:8000/`. This avoids hardcoded localhost URLs and same-origin CORS issues in containerized deployments while preserving `http://localhost:8000` for local Vite dev.
+- **Read-only mounted artifacts:** `models/` and `sql/analysis/` are mounted read-only into `api` rather than baked into images. Fresh clones without `models/` start degraded (`/live` → `200`, `/health` and `/predict` → `503`).
+- **`api` depends on `db` healthy (not `loader`):** Prevents a missing `data/raw/` CSV directory on a fresh clone from blocking the entire stack from starting.
+- **Python version strategy:** Local development ran on **Python 3.15.3** (Windows). Docker pins **`python:3.11-slim`** for broad Linux wheel stability, and CI tests a **`["3.11", "3.13"]`** matrix (matching `requires-python = ">=3.11"`).
+- **Synthetic CI Postgres fixture (`tests/seed_ci_db.py`):** Raw Olist CSVs are gitignored, so CI seeds 35 synthetic delivered orders (covering Q4's `HAVING COUNT(*) >= 30` filter, repeat `customer_unique_id`, late/on-time reviews, and NULL categories) into a `postgres:16` service container so all live-DB tests execute instead of skipping.

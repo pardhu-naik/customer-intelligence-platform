@@ -27,10 +27,10 @@ api:
 	uvicorn src.api.main:app --reload
 
 dashboard:
-	@echo "Planned for Phase 5: streamlit run src/dashboard/app.py"
+	npm --prefix frontend run dev
 
 up:
-	@echo "Planned for Phase 6: docker compose up --build"
+	docker compose up --build
 
 down:
-	@echo "Planned for Phase 6: docker compose down"
+	docker compose down

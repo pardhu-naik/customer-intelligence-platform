@@ -21,5 +21,64 @@ services:
       timeout: 5s
       retries: 10
 
+  loader:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: cip_loader
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-change_me}
+      DB_NAME: ${DB_NAME:-customer_intelligence}
+      DATA_RAW_DIR: /app/data/raw
+      DATA_PROCESSED_DIR: /app/data/processed
+    volumes:
+      - ./data/raw:/app/data/raw:ro
+      - ./data/processed:/app/data/processed
+    command: ["python", "-m", "src.ingestion.load"]
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: cip_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-change_me}
+      DB_NAME: ${DB_NAME:-customer_intelligence}
+      MODEL_PATH: /app/models/late_delivery_model.joblib
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://127.0.0.1:5173}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - ./models:/app/models:ro
+      - ./sql/analysis:/app/sql/analysis:ro
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../Dockerfile.dashboard
+      args:
+        VITE_API_BASE_URL: /api
+    container_name: cip_frontend
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+
 volumes:
   pgdata:
