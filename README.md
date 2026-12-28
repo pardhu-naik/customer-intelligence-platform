@@ -1,8 +1,10 @@
 # Customer Intelligence Platform
 
+![CI](https://github.com/pardhu-naik/customer-intelligence-platform/actions/workflows/ci.yml/badge.svg)
+
 An end-to-end e-commerce data engineering, analytics, machine learning, API, and React dashboard project built on the public **Olist Brazilian E-Commerce** dataset (`1,550,922` ingested rows across 9 tables).
 
-> **Project status:** Phases 0–6 implemented (Phase 5 visual check passed; Phase 6 packaging/CI/docs written — run the verification commands below after reopening the moved OneDrive workspace folder). Phase 5b (extra Business tab charts) and Phase 7 (GenAI NL-to-SQL) are optional future extensions.
+> **Project status:** Phases 0–6 complete (`backend 3.11`, `backend 3.13`, and `docker` CI jobs green on GitHub; `frontend` checks green locally after `jsdom@31.3.0` upgrade). Phase 5b (extra Business tab charts) and Phase 7 (GenAI NL-to-SQL) are optional future extensions.
 
 ---
 
@@ -50,7 +52,7 @@ Every number below comes directly from code executed on this machine (nothing es
 | **ML ablation — no `estimated_delivery_days`** | Validation PR-AUC dropped **`0.1692` → `0.0888`**, ROC-AUC **`0.7744` → `0.6396`** |
 | **ML experiment — Phase 3b** *(negative result)* | **No promotion** (`v1.0.0` kept). Best Phase 3b XGBoost PR-AUC `0.1665` vs. `v1.0.0` `0.1692` (val bootstrap 95% CI `[-0.0158, +0.0109]`). At assumed `1:5` (`FP:FN`) ratio, test cost was **`5,169`** vs. naive **`4,785`** `cost units` (break-even `~7.18×`) ([docs/model_card.md](docs/model_card.md)) |
 | **FastAPI latency** *(measured on this laptop)* | `POST /predict` only (100 sequential local reqs): **`6.47 ms`** p50 / **`9.39 ms`** p95 server `/stats`; **`8.07 ms`** p50 / **`11.51 ms`** p95 client round-trip. Separate mixed 9-request smoke probe incl. uncached SQL analytics: `2.03 ms` p50 / `323.72 ms` p95 (includes cold PostgreSQL query). |
-| **Automated tests** | Python: **`80 passed`** (`pytest`, live DB, before Phase 3b) + **`6 passed`** Phase 3b anti-leakage tests; Frontend: **`10 passed`** (Vitest 5.1.2, `0` npm audit vulnerabilities) |
+| **Automated tests** | Python: **`86 passed`** (`pytest`, `80` core/live-DB + `6` Phase 3b anti-leakage tests; `backend 3.11` & `3.13` green in CI); Frontend: **`10 passed`** (Vitest `5.1.2` + `jsdom 31.3.0`, `0` `npm audit` vulnerabilities) |
 
 ### Ingested PostgreSQL Row Counts (Phase 1)
 
@@ -174,7 +176,7 @@ npm --prefix frontend audit           # 0 vulnerabilities
 - **Geographic proxy & confounding:** State one-hot features dominate top coefficients; `MA` contains a **single seller** (`389` orders), confounding seller and state risk.
 - **Different coefficient scales:** `StandardScaler` applies only to numeric features; one-hot categorical indicators are unscaled `0/1`.
 - **Single-machine reproducibility:** Byte-for-byte `evaluation.json` SHA-256 reproducibility was verified only on the original Windows / Python 3.15.3 laptop environment.
-- **Deprecated dev/charting packages:** `recharts@2.15.4`, `eslint@9.39.5`, and transitive `whatwg-encoding@3.1.1` print deprecation notices (zero `npm audit` vulnerabilities).
+- **Deprecated dev/charting packages:** `recharts@2.15.4` (suggests v3) and `eslint@9.39.5` (EOL) print deprecation notices (`0` `npm audit` vulnerabilities; `vitest` upgraded to `5.1.2` for `tinypool`/`@vitest/mocker` and `jsdom` upgraded to `31.3.0` for `parse5`).
 
 ---
 
